@@ -1,0 +1,1687 @@
+<!DOCTYPE html>
+<html lang="es" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Ruta Fácil — Movilidad Inteligente</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              DEFAULT: '#10B981', // Verde principal
+              hover: '#059669',
+              light: '#D1FAE5',
+              dark: '#064E3B'
+            }
+          },
+          boxShadow: {
+            'soft': '0 10px 25px -5px rgba(0, 0, 0, 0.06), 0 8px 10px -6px rgba(0, 0, 0, 0.04)',
+            'up': '0 -10px 30px -5px rgba(0, 0, 0, 0.08)',
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    /* Estilos base optimizados para iOS y Android */
+    * {
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    input, textarea {
+      user-select: text;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      overscroll-behavior-y: none;
+    }
+
+    /* Animación multicolor para el botón circular Eva Maps */
+    @keyframes evaGradient {
+      0% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+
+    @keyframes pulseRing {
+      0% { transform: scale(0.95); opacity: 0.7; }
+      70% { transform: scale(1.22); opacity: 0; }
+      100% { transform: scale(1.25); opacity: 0; }
+    }
+
+    .eva-orb {
+      background: linear-gradient(135deg, #10B981, #3B82F6, #8B5CF6, #EC4899, #F59E0B, #10B981);
+      background-size: 300% 300%;
+      animation: evaGradient 4s ease infinite;
+    }
+
+    .eva-ring {
+      background: linear-gradient(135deg, #10B981, #3B82F6, #EC4899, #F59E0B);
+      background-size: 200% 200%;
+      animation: evaGradient 4s ease infinite, pulseRing 2.5s cubic-bezier(0.24, 0, 0.38, 1) infinite;
+    }
+
+    /* Scrollbars minimalistas ocultas */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* Transiciones suaves para mapa SVG */
+    #mapViewport {
+      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+      transform-origin: center center;
+    }
+
+    .station-pin {
+      cursor: pointer;
+      transition: transform 0.2s ease;
+    }
+    .station-pin:hover {
+      transform: scale(1.12);
+    }
+
+    /* Contenedor tipo marco móvil en desktop, pantalla completa en móvil */
+    @media (min-width: 640px) {
+      .app-shell {
+        max-width: 430px;
+        height: 880px;
+        max-height: 94vh;
+        border-radius: 2.5rem;
+        box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.25);
+      }
+    }
+  </style>
+</head>
+
+<body class="bg-zinc-200 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 flex items-center justify-center min-h-screen overflow-hidden transition-colors duration-300">
+
+  <!-- Contenedor Principal Mobile-First -->
+  <div id="appContainer" class="app-shell relative w-full h-[100dvh] bg-white dark:bg-black overflow-hidden flex flex-col border-0 sm:border-[6px] sm:border-zinc-800 dark:sm:border-zinc-700">
+
+    <!-- =====================================================================
+         0. PANTALLA DE INICIO DE SESIÓN / REGISTRO
+    ====================================================================== -->
+    <div id="authScreen" class="absolute inset-0 z-[60] bg-white dark:bg-black flex flex-col justify-between p-6 transition-all duration-300 overflow-y-auto">
+      <div>
+        <!-- Barra superior Login -->
+        <div class="flex items-center justify-between pt-2 pb-6">
+          <div class="flex items-center gap-2.5">
+            <div class="w-10 h-10 rounded-2xl bg-emerald-500 flex items-center justify-center text-white shadow-md shadow-emerald-500/20">
+              <i data-lucide="navigation" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <span class="font-extrabold text-lg tracking-tight block leading-none">Ruta Fácil</span>
+              <span class="text-[11px] text-zinc-500 dark:text-zinc-400 font-medium">Movilidad Inteligente</span>
+            </div>
+          </div>
+
+          <!-- Toggle Claro / Oscuro -->
+          <button onclick="toggleTheme()" aria-label="Cambiar tema" class="p-2.5 rounded-2xl bg-zinc-100 dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 active:scale-95 transition">
+            <i data-lucide="moon" class="w-5 h-5 block dark:hidden"></i>
+            <i data-lucide="sun" class="w-5 h-5 hidden dark:block text-emerald-400"></i>
+          </button>
+        </div>
+
+        <!-- Título de Bienvenida -->
+        <div class="mb-5">
+          <h1 id="authHeading" class="text-2xl font-extrabold tracking-tight mb-1.5">Bienvenido de nuevo</h1>
+          <p id="authSubheading" class="text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed">
+            Inicia sesión para sincronizar tus mapas cercanos, preferencias de accesibilidad y reportes.
+          </p>
+        </div>
+
+        <!-- Pestañas Iniciar Sesión / Crear Cuenta -->
+        <div class="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200/70 dark:border-zinc-800 mb-5">
+          <button type="button" id="tabLogin" onclick="switchAuthTab('login')"
+            class="py-2.5 rounded-xl text-xs font-bold bg-white dark:bg-zinc-950 text-zinc-900 dark:text-white shadow-sm transition">
+            Iniciar Sesión
+          </button>
+          <button type="button" id="tabRegister" onclick="switchAuthTab('register')"
+            class="py-2.5 rounded-xl text-xs font-bold text-zinc-500 dark:text-zinc-400 transition">
+            Crear Cuenta
+          </button>
+        </div>
+
+        <!-- Formulario de Autenticación -->
+        <form onsubmit="handleAuthSubmit(event)" class="space-y-3.5">
+          <!-- Campo Nombre (Solo visible en Crear Cuenta) -->
+          <div id="authNameWrapper" class="hidden">
+            <label class="text-[11px] font-bold uppercase tracking-wider text-zinc-400 block mb-1.5">Nombre completo</label>
+            <div class="relative">
+              <i data-lucide="user" class="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+              <input id="authNameInput" type="text" placeholder="Ej. Camila Torres"
+                class="w-full h-12 pl-10 pr-4 rounded-2xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 text-sm font-medium focus:outline-none focus:border-emerald-500 transition" />
+            </div>
+          </div>
+
+          <!-- Correo Electrónico -->
+          <div>
+            <label class="text-[11px] font-bold uppercase tracking-wider text-zinc-400 block mb-1.5">Correo electrónico</label>
+            <div class="relative">
+              <i data-lucide="mail" class="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+              <input id="authEmailInput" type="email" required placeholder="usuario@rutafacil.app"
+                class="w-full h-12 pl-10 pr-4 rounded-2xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 text-sm font-medium focus:outline-none focus:border-emerald-500 transition" />
+            </div>
+          </div>
+
+          <!-- Contraseña -->
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <label class="text-[11px] font-bold uppercase tracking-wider text-zinc-400">Contraseña</label>
+              <button type="button" onclick="showToast('Enlace de recuperación enviado')" class="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+                ¿Olvidaste tu clave?
+              </button>
+            </div>
+            <div class="relative">
+              <i data-lucide="lock" class="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+              <input id="authPasswordInput" type="password" required placeholder="••••••••"
+                class="w-full h-12 pl-10 pr-11 rounded-2xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 text-sm font-medium focus:outline-none focus:border-emerald-500 transition" />
+              <button type="button" onclick="togglePasswordVisibility()" aria-label="Mostrar contraseña"
+                class="absolute right-3.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-600">
+                <i id="eyeIcon" data-lucide="eye" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- Botón Verde de Afirmación -->
+          <button type="submit" id="authSubmitBtn"
+            class="w-full py-4 mt-1 rounded-2xl bg-emerald-500 hover:bg-emerald-600 active:scale-[0.98] text-white font-bold text-sm shadow-lg shadow-emerald-500/25 transition flex items-center justify-center gap-2">
+            <span>Entrar a Ruta Fácil</span>
+            <i data-lucide="arrow-right" class="w-4 h-4"></i>
+          </button>
+        </form>
+
+        <!-- Separador Acceso Rápido -->
+        <div class="relative my-5 flex items-center justify-center">
+          <div class="border-t border-zinc-200 dark:border-zinc-800 w-full"></div>
+          <span class="bg-white dark:bg-black px-3 text-[11px] font-semibold text-zinc-400 shrink-0">o continúa con</span>
+          <div class="border-t border-zinc-200 dark:border-zinc-800 w-full"></div>
+        </div>
+
+        <!-- Botones Social Login (Google / Apple) -->
+        <div class="grid grid-cols-2 gap-2.5">
+          <button type="button" onclick="loginWithProvider('Google')"
+            class="h-11 rounded-2xl bg-zinc-100 dark:bg-zinc-900 hover:bg-zinc-200/70 dark:hover:bg-zinc-800 border border-zinc-200/80 dark:border-zinc-800 text-xs font-bold flex items-center justify-center gap-2 active:scale-95 transition">
+            <svg class="w-4 h-4" viewBox="0 0 24 24">
+              <path fill="#EA4335" d="M12 5c1.6 0 3 .6 4.1 1.6l3.1-3.1C17.3 1.7 14.8 1 12 1 7.4 1 3.5 3.6 1.6 7.4l3.7 2.8C6.2 7.2 8.9 5 12 5z"/>
+              <path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.7-.2-2.5H12v4.8h6.5c-.3 1.5-1.1 2.8-2.4 3.6l3.7 2.9c2.2-2 3.7-5 3.7-8.8z"/>
+              <path fill="#FBBC05" d="M5.3 14.8c-.2-.8-.4-1.6-.4-2.5s.2-1.7.4-2.5L1.6 7C.6 9 0 11.2 0 13.5s.6 4.5 1.6 6.5l3.7-2.8z"/>
+              <path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-3l-3.7-2.9c-1.1.7-2.5 1.2-4.3 1.2-3.1 0-5.8-2.1-6.7-5l-3.7 2.8C3.5 21.4 7.4 24 12 24z"/>
+            </svg>
+            <span>Google</span>
+          </button>
+
+          <button type="button" onclick="loginWithProvider('Apple')"
+            class="h-11 rounded-2xl bg-zinc-100 dark:bg-zinc-900 hover:bg-zinc-200/70 dark:hover:bg-zinc-800 border border-zinc-200/80 dark:border-zinc-800 text-xs font-bold flex items-center justify-center gap-2 active:scale-95 transition">
+            <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24">
+              <path d="M17.05 20.28c-.98.95-2.05.8-3.08.35-1.09-.46-2.09-.48-3.24 0-1.44.62-2.2.44-3.06-.35C2.79 15.25 3.51 7.59 9.05 7.31c1.35.07 2.29.74 3.08.8 1.18-.24 2.31-.93 3.57-.84 1.51.12 2.65.72 3.4 1.8-3.12 1.87-2.38 5.98.48 7.13-.57 1.5-1.31 2.99-2.54 4.09l.01-.01zM12.03 7.25c-.15-2.23 1.66-4.07 3.74-4.25.29 2.58-2.34 4.5-3.74 4.25z"/>
+            </svg>
+            <span>Apple</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Opción Continuar como Invitado -->
+      <div class="pt-4 border-t border-zinc-100 dark:border-zinc-900 text-center">
+        <button type="button" onclick="continueAsGuest()"
+          class="w-full py-3 rounded-2xl text-xs font-bold text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-900 transition flex items-center justify-center gap-1.5">
+          <span>Continuar como invitado</span>
+          <i data-lucide="chevron-right" class="w-4 h-4 text-emerald-500"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- =====================================================================
+         1. PANTALLA DE ONBOARDING / ENCUESTA INICIAL
+    ====================================================================== -->
+    <div id="onboardingScreen" class="absolute inset-0 z-50 bg-white dark:bg-black flex flex-col justify-between p-6 transition-all duration-300 overflow-y-auto">
+      <div>
+        <!-- Cabecera Onboarding -->
+        <div class="flex items-center justify-between pt-2 pb-6">
+          <div class="flex items-center gap-2.5">
+            <div class="w-10 h-10 rounded-2xl bg-emerald-500 flex items-center justify-center text-white shadow-md shadow-emerald-500/20">
+              <i data-lucide="navigation" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <span class="font-extrabold text-lg tracking-tight block leading-none">Ruta Fácil</span>
+              <span class="text-[11px] text-zinc-500 dark:text-zinc-400 font-medium">Configuración inicial</span>
+            </div>
+          </div>
+
+          <!-- Toggle rápido de tema en encuesta -->
+          <button onclick="toggleTheme()" aria-label="Cambiar tema" class="p-2.5 rounded-2xl bg-zinc-100 dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 active:scale-95 transition">
+            <i data-lucide="moon" class="w-5 h-5 block dark:hidden"></i>
+            <i data-lucide="sun" class="w-5 h-5 hidden dark:block text-emerald-400"></i>
+          </button>
+        </div>
+
+        <h1 class="text-2xl font-extrabold tracking-tight mb-2">Personaliza tu viaje</h1>
+        <p class="text-sm text-zinc-500 dark:text-zinc-400 mb-6 leading-relaxed">
+          Cuéntanos cómo prefieres desplazarte para adaptar los controles, guías visuales y herramientas de mapas.
+        </p>
+
+        <!-- Paso 1: Selección de Perfil / Dificultades -->
+        <div class="space-y-3 mb-6">
+          <label class="text-xs font-bold uppercase tracking-wider text-zinc-400 block">1. Nivel de experiencia o asistencia</label>
+
+          <!-- Opción Perfil Básico -->
+          <button type="button" id="optBasic" onclick="selectSurveyProfile('basic')"
+            class="w-full text-left p-4 rounded-2xl border-2 border-emerald-500 bg-emerald-50/60 dark:bg-emerald-950/30 transition-all active:scale-[0.99] flex items-start gap-3.5">
+            <div class="w-10 h-10 rounded-xl bg-emerald-500 text-white flex items-center justify-center shrink-0 mt-0.5">
+              <i data-lucide="accessibility" class="w-5 h-5"></i>
+            </div>
+            <div class="flex-1">
+              <div class="flex items-center justify-between">
+                <span class="font-bold text-base">Perfil Básico / Asistido</span>
+                <span id="checkBasic" class="w-5 h-5 rounded-full bg-emerald-500 text-white flex items-center justify-center">
+                  <i data-lucide="check" class="w-3.5 h-3.5"></i>
+                </span>
+              </div>
+              <p class="text-xs text-zinc-600 dark:text-zinc-300 mt-1 leading-relaxed">
+                Ideal si tienes dificultades de movilidad, poca orientación o prefieres botones grandes, filtros simples y rutas sin escaleras.
+              </p>
+            </div>
+          </button>
+
+          <!-- Opción Perfil Experimentado -->
+          <button type="button" id="optExpert" onclick="selectSurveyProfile('expert')"
+            class="w-full text-left p-4 rounded-2xl border-2 border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-900/50 transition-all active:scale-[0.99] flex items-start gap-3.5">
+            <div class="w-10 h-10 rounded-xl bg-zinc-200 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 flex items-center justify-center shrink-0 mt-0.5">
+              <i data-lucide="compass" class="w-5 h-5"></i>
+            </div>
+            <div class="flex-1">
+              <div class="flex items-center justify-between">
+                <span class="font-bold text-base">Perfil Experimentado</span>
+                <span id="checkExpert" class="w-5 h-5 rounded-full border-2 border-zinc-300 dark:border-zinc-700 flex items-center justify-center">
+                </span>
+              </div>
+              <p class="text-xs text-zinc-600 dark:text-zinc-300 mt-1 leading-relaxed">
+                Desbloquea <strong class="text-emerald-600 dark:text-emerald-400">Eva Maps IA</strong>, métricas en tiempo real, transbordos rápidos y control avanzado de capas.
+              </p>
+            </div>
+          </button>
+        </div>
+
+        <!-- Paso 2: Preferencias rápidas de dificultad -->
+        <div class="space-y-2.5 mb-6">
+          <label class="text-xs font-bold uppercase tracking-wider text-zinc-400 block">2. ¿Alguna necesidad específica? (Opcional)</label>
+          <div class="grid grid-cols-2 gap-2.5">
+            <button type="button" onclick="toggleNeed(this)" class="need-chip p-3 rounded-2xl border border-zinc-200 dark:border-zinc-800 text-xs font-semibold flex items-center gap-2 text-left transition active:scale-95">
+              <i data-lucide="wheelchair" class="w-4 h-4 text-emerald-500 shrink-0"></i>
+              <span>Sin escaleras / Ascensor</span>
+            </button>
+            <button type="button" onclick="toggleNeed(this)" class="need-chip p-3 rounded-2xl border border-zinc-200 dark:border-zinc-800 text-xs font-semibold flex items-center gap-2 text-left transition active:scale-95">
+              <i data-lucide="eye" class="w-4 h-4 text-emerald-500 shrink-0"></i>
+              <span>Lectura clara y directa</span>
+            </button>
+            <button type="button" onclick="toggleNeed(this)" class="need-chip p-3 rounded-2xl border border-zinc-200 dark:border-zinc-800 text-xs font-semibold flex items-center gap-2 text-left transition active:scale-95">
+              <i data-lucide="zap" class="w-4 h-4 text-emerald-500 shrink-0"></i>
+              <span>Rutas más rápidas</span>
+            </button>
+            <button type="button" onclick="toggleNeed(this)" class="need-chip p-3 rounded-2xl border border-zinc-200 dark:border-zinc-800 text-xs font-semibold flex items-center gap-2 text-left transition active:scale-95">
+              <i data-lucide="volume-2" class="w-4 h-4 text-emerald-500 shrink-0"></i>
+              <span>Guía paso a paso</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Botón Confirmar Encuesta -->
+      <div class="pt-2">
+        <button onclick="finishOnboarding()" class="w-full py-4 rounded-2xl bg-emerald-500 hover:bg-emerald-600 active:scale-[0.98] text-white font-bold text-base shadow-lg shadow-emerald-500/25 transition flex items-center justify-center gap-2">
+          <span>Confirmar y abrir mapa</span>
+          <i data-lucide="arrow-right" class="w-5 h-5"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- =====================================================================
+         2. BARRA LATERAL GRIS (DRAWER NAVIGATION)
+    ====================================================================== -->
+    <div id="sidebarOverlay" onclick="closeSidebar()" class="fixed sm:absolute inset-0 z-40 bg-black/40 backdrop-blur-[2px] opacity-0 pointer-events-none transition-opacity duration-300"></div>
+
+    <aside id="sidebarDrawer" class="fixed sm:absolute top-0 left-0 bottom-0 z-50 w-[82%] max-w-[310px] bg-zinc-200 dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 -translate-x-full transition-transform duration-300 ease-out flex flex-col justify-between p-5 shadow-2xl border-r border-zinc-300 dark:border-zinc-800">
+      <div class="overflow-y-auto no-scrollbar">
+        <!-- Header del Drawer Gris -->
+        <div class="flex items-center justify-between pb-4 border-b border-zinc-300 dark:border-zinc-800">
+          <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-2xl bg-emerald-500 text-white flex items-center justify-center shadow-sm">
+              <i data-lucide="navigation" class="w-4 h-4"></i>
+            </div>
+            <div>
+              <h2 class="font-extrabold text-base leading-tight">Ruta Fácil</h2>
+              <span id="sidebarProfileBadge" class="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">Perfil Básico</span>
+            </div>
+          </div>
+          <button onclick="closeSidebar()" aria-label="Cerrar menú" class="p-2 rounded-xl bg-zinc-300/70 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 active:scale-95">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+
+        <!-- Tarjeta de Usuario Autenticado / Invitado -->
+        <div class="mt-4 p-3 rounded-2xl bg-zinc-300/70 dark:bg-zinc-800/90 flex items-center gap-3">
+          <div id="sidebarUserAvatar" class="w-10 h-10 rounded-full bg-emerald-500 text-white font-extrabold text-sm flex items-center justify-center shrink-0 shadow-xs">
+            RF
+          </div>
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center gap-1.5">
+              <span id="sidebarUserName" class="font-bold text-xs truncate">Viajero Invitado</span>
+              <span id="sidebarAuthBadge" class="px-1.5 py-0.2 rounded-md bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-[9px] font-bold shrink-0">Activo</span>
+            </div>
+            <span id="sidebarUserEmail" class="text-[10px] text-zinc-600 dark:text-zinc-400 block truncate">invitado@rutafacil.app</span>
+          </div>
+        </div>
+
+        <!-- Controles Principales del Drawer -->
+        <div class="py-4 space-y-4">
+          <!-- Selector de Modo Claro / Oscuro -->
+          <div>
+            <span class="text-[11px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 block mb-2">Apariencia</span>
+            <div class="grid grid-cols-2 gap-2 p-1 rounded-2xl bg-zinc-300/80 dark:bg-zinc-800">
+              <button id="btnLightMode" onclick="setTheme('light')" class="py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 bg-white text-zinc-900 shadow-sm transition">
+                <i data-lucide="sun" class="w-4 h-4 text-emerald-500"></i>
+                <span>Claro</span>
+              </button>
+              <button id="btnDarkMode" onclick="setTheme('dark')" class="py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 text-zinc-600 dark:text-zinc-300 transition">
+                <i data-lucide="moon" class="w-4 h-4"></i>
+                <span>Oscuro</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Selector de Perfil Rápido -->
+          <div>
+            <span class="text-[11px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 block mb-2">Modo de Interfaz</span>
+            <div class="space-y-2">
+              <button id="sideProfileBasic" onclick="switchProfile('basic')" class="w-full p-3 rounded-2xl flex items-center justify-between text-left bg-emerald-500 text-white font-semibold text-xs shadow-sm transition active:scale-[0.98]">
+                <div class="flex items-center gap-2.5">
+                  <i data-lucide="accessibility" class="w-4 h-4"></i>
+                  <div>
+                    <div class="font-bold">Perfil Básico</div>
+                    <div class="text-[10px] opacity-90">Guiado y simplificado</div>
+                  </div>
+                </div>
+                <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+              </button>
+
+              <button id="sideProfileExpert" onclick="switchProfile('expert')" class="w-full p-3 rounded-2xl flex items-center justify-between text-left bg-zinc-300/60 dark:bg-zinc-800/80 text-zinc-800 dark:text-zinc-200 font-semibold text-xs transition active:scale-[0.98]">
+                <div class="flex items-center gap-2.5">
+                  <i data-lucide="sparkles" class="w-4 h-4 text-emerald-500"></i>
+                  <div>
+                    <div class="font-bold">Perfil Experimentado</div>
+                    <div class="text-[10px] text-zinc-500 dark:text-zinc-400">Activa Eva Maps IA</div>
+                  </div>
+                </div>
+                <span class="text-[10px] px-2 py-0.5 rounded-full bg-zinc-400/30 dark:bg-zinc-700 font-bold">PRO</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Opciones de Navegación -->
+          <div class="space-y-1.5 pt-2 border-t border-zinc-300 dark:border-zinc-800">
+            <button onclick="reopenOnboarding()" class="w-full p-3 rounded-2xl hover:bg-zinc-300/70 dark:hover:bg-zinc-800 flex items-center gap-3 text-xs font-semibold transition">
+              <i data-lucide="clipboard-list" class="w-4 h-4 text-emerald-600 dark:text-emerald-400"></i>
+              <span>Repetir encuesta inicial</span>
+            </button>
+
+            <button onclick="closeSidebar(); openBugBashModal();" class="w-full p-3 rounded-2xl hover:bg-zinc-300/70 dark:hover:bg-zinc-800 flex items-center gap-3 text-xs font-semibold transition">
+              <span class="text-base leading-none">🐞</span>
+              <span>Reportar fallo (Bug Bash)</span>
+            </button>
+
+            <div class="p-3 rounded-2xl bg-zinc-300/50 dark:bg-zinc-800/60 flex items-center justify-between text-xs">
+              <div class="flex items-center gap-2.5">
+                <i data-lucide="gauge" class="w-4 h-4 text-emerald-500"></i>
+                <span class="font-semibold">Rendimiento ligero</span>
+              </div>
+              <span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold">60 FPS</span>
+            </div>
+
+            <!-- Botón Cerrar Sesión -->
+            <button onclick="logoutUser()" class="w-full p-3 rounded-2xl bg-red-500/10 hover:bg-red-500/20 text-red-600 dark:text-red-400 flex items-center gap-3 text-xs font-bold transition active:scale-[0.98]">
+              <i data-lucide="log-out" class="w-4 h-4"></i>
+              <span id="sidebarLogoutLabel">Cerrar sesión</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Footer Drawer -->
+      <div class="pt-3 border-t border-zinc-300 dark:border-zinc-800 flex items-center justify-between text-[11px] text-zinc-500 dark:text-zinc-400">
+        <span>Ruta Fácil v2.4</span>
+        <span>iOS & Android Ready</span>
+      </div>
+    </aside>
+
+    <!-- =====================================================================
+         3. MENÚ PRINCIPAL — PARTE 1 (SUPERIOR): MAPA INTERACTIVO
+    ====================================================================== -->
+    <section class="relative w-full h-[46%] sm:h-[47%] bg-zinc-100 dark:bg-zinc-950 overflow-hidden shrink-0 border-b border-zinc-200 dark:border-zinc-800">
+
+      <!-- Barra superior flotante sobre el mapa -->
+      <header class="absolute top-3 left-3 right-3 z-20 flex items-center justify-between pointer-events-none">
+        <!-- Botón Abrir Barra Lateral Gris -->
+        <button onclick="openSidebar()" aria-label="Abrir menú lateral" class="pointer-events-auto h-11 px-3.5 rounded-2xl bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md shadow-soft border border-zinc-200/80 dark:border-zinc-800 flex items-center gap-2.5 active:scale-95 transition">
+          <i data-lucide="menu" class="w-5 h-5 text-zinc-800 dark:text-zinc-100"></i>
+          <div class="text-left">
+            <span class="font-extrabold text-xs block leading-none">Ruta Fácil</span>
+            <span id="headerProfileIndicator" class="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">Básico</span>
+          </div>
+        </button>
+
+        <!-- Acciones rápidas superiores: Bug Bash (Mariquita) + Tema -->
+        <div class="pointer-events-auto flex items-center gap-2">
+          <!-- Botón Bug Bash con Mariquita -->
+          <button onclick="openBugBashModal()" class="h-11 px-3.5 rounded-2xl bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md shadow-soft border border-zinc-200/80 dark:border-zinc-800 flex items-center gap-1.5 active:scale-95 transition group">
+            <!-- SVG Mariquita estilizada -->
+            <svg class="w-5 h-5 transition-transform group-hover:rotate-12" viewBox="0 0 36 36" fill="none">
+              <circle cx="18" cy="20" r="11" fill="#EF4444"/>
+              <path d="M18 9C14.5 9 12 11 12 13H24C24 11 21.5 9 18 9Z" fill="#18181B"/>
+              <line x1="18" y1="13" x2="18" y2="31" stroke="#18181B" stroke-width="2"/>
+              <circle cx="14" cy="18" r="1.8" fill="#18181B"/>
+              <circle cx="22" cy="18" r="1.8" fill="#18181B"/>
+              <circle cx="13.5" cy="24" r="1.8" fill="#18181B"/>
+              <circle cx="22.5" cy="24" r="1.8" fill="#18181B"/>
+              <path d="M15 9L12 5M21 9L24 5" stroke="#18181B" stroke-width="1.8" stroke-linecap="round"/>
+            </svg>
+            <span class="text-xs font-bold text-zinc-800 dark:text-zinc-100">Bug Bash</span>
+          </button>
+
+          <!-- Botón rápido Claro/Oscuro -->
+          <button onclick="toggleTheme()" aria-label="Alternar modo claro u oscuro" class="w-11 h-11 rounded-2xl bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md shadow-soft border border-zinc-200/80 dark:border-zinc-800 flex items-center justify-center active:scale-95 transition">
+            <i data-lucide="moon" class="w-4 h-4 text-zinc-700 block dark:hidden"></i>
+            <i data-lucide="sun" class="w-4 h-4 text-emerald-400 hidden dark:block"></i>
+          </button>
+        </div>
+      </header>
+
+      <!-- Lienzo del Mapa Interactivo Vectorial -->
+      <div id="mapCanvasWrapper" class="w-full h-full relative cursor-grab active:cursor-grabbing overflow-hidden">
+        <svg id="interactiveMap" viewBox="0 0 400 320" class="w-full h-full object-cover">
+          <defs>
+            <pattern id="cityGrid" width="32" height="32" patternUnits="userSpaceOnUse">
+              <path d="M 32 0 L 0 0 0 32" fill="none" class="stroke-zinc-200/80 dark:stroke-zinc-800/70" stroke-width="1"/>
+            </pattern>
+          </defs>
+
+          <!-- Fondo cuadriculado urbano -->
+          <rect width="400" height="320" fill="url(#cityGrid)" />
+
+          <g id="mapViewport">
+            <!-- Parques y zonas verdes minimalistas -->
+            <rect x="35" y="45" width="75" height="55" rx="16" class="fill-emerald-500/10 dark:fill-emerald-500/10" />
+            <rect x="275" y="185" width="85" height="65" rx="18" class="fill-emerald-500/10 dark:fill-emerald-500/10" />
+
+            <!-- Avenidas secundarias -->
+            <path d="M -20 160 L 420 160" class="stroke-zinc-300/70 dark:stroke-zinc-800" stroke-width="10" stroke-linecap="round"/>
+            <path d="M 200 -20 L 200 340" class="stroke-zinc-300/70 dark:stroke-zinc-800" stroke-width="10" stroke-linecap="round"/>
+
+            <!-- Línea 1 (Verde Principal - Troncal) -->
+            <path id="routeLine1" d="M 55 245 Q 130 220 155 160 T 270 95 L 345 75" fill="none" stroke="#10B981" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+
+            <!-- Línea 2 (Azul - Expreso Norte-Sur) -->
+            <path id="routeLine2" d="M 110 55 L 155 160 L 235 240 L 330 255" fill="none" stroke="#3B82F6" stroke-width="5" stroke-dasharray="8 6" stroke-linecap="round" stroke-linejoin="round"/>
+
+            <!-- Ubicación actual del usuario -->
+            <g transform="translate(155, 160)">
+              <circle r="16" fill="#10B981" opacity="0.2">
+                <animate attributeName="r" values="10;20;10" dur="2.5s" repeatCount="indefinite" />
+              </circle>
+              <circle r="6" fill="#10B981" stroke="#FFFFFF" stroke-width="2.5" />
+            </g>
+
+            <!-- Estaciones Interactivas (Se renderizan dinámicamente con JS para sincronizar estado activo) -->
+            <g id="mapStationsLayer"></g>
+          </g>
+        </svg>
+      </div>
+
+      <!-- Controles flotantes del Mapa (Zoom & Centrar) -->
+      <div class="absolute bottom-3 right-3 z-20 flex flex-col gap-1.5">
+        <button onclick="zoomMap(0.2)" aria-label="Acercar mapa" class="w-9 h-9 rounded-xl bg-white/95 dark:bg-zinc-900/95 shadow-soft border border-zinc-200 dark:border-zinc-800 flex items-center justify-center text-zinc-700 dark:text-zinc-200 active:scale-90 transition">
+          <i data-lucide="plus" class="w-4 h-4"></i>
+        </button>
+        <button onclick="zoomMap(-0.2)" aria-label="Alejar mapa" class="w-9 h-9 rounded-xl bg-white/95 dark:bg-zinc-900/95 shadow-soft border border-zinc-200 dark:border-zinc-800 flex items-center justify-center text-zinc-700 dark:text-zinc-200 active:scale-90 transition">
+          <i data-lucide="minus" class="w-4 h-4"></i>
+        </button>
+        <button onclick="resetMapZoom()" aria-label="Centrar ubicación" class="w-9 h-9 rounded-xl bg-emerald-500 text-white shadow-soft flex items-center justify-center active:scale-90 transition">
+          <i data-lucide="crosshair" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- Leyenda mínima inferior izquierda -->
+      <div class="absolute bottom-3 left-3 z-20 px-3 py-1.5 rounded-xl bg-white/90 dark:bg-zinc-900/90 backdrop-blur-sm border border-zinc-200/80 dark:border-zinc-800 flex items-center gap-3 text-[10px] font-semibold">
+        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>Línea 1</span>
+        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-blue-500"></span>Línea 2</span>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         4. MENÚ PRINCIPAL — PARTE 2 (INFERIOR): BUSCADOR, FILTROS Y DETALLE
+    ====================================================================== -->
+    <main class="relative flex-1 bg-white dark:bg-black flex flex-col overflow-hidden">
+
+      <!-- Vista A: Buscador + Filtros + Lista de Estaciones/Mapas Cercanos -->
+      <div id="searchListView" class="flex-1 flex flex-col overflow-hidden px-4 pt-3.5 pb-20">
+        <!-- Indicador visual de tarjeta -->
+        <div class="w-10 h-1 rounded-full bg-zinc-300 dark:bg-zinc-800 mx-auto mb-3 shrink-0"></div>
+
+        <!-- Buscador -->
+        <div class="relative mb-3 shrink-0">
+          <i data-lucide="search" class="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+          <input id="stationSearchInput" type="text" oninput="renderStationsList()" placeholder="Buscar estación, línea o mapa cercano..."
+            class="w-full h-11 pl-10 pr-9 rounded-2xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 text-sm font-medium placeholder:text-zinc-400 focus:outline-none focus:border-emerald-500 transition" />
+          <button id="clearSearchBtn" onclick="clearSearch()" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-600">
+            <i data-lucide="x-circle" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <!-- Botones de Filtrado Rápido -->
+        <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-3 shrink-0">
+          <button onclick="setFilter('all')" data-filter="all" class="filter-btn px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-500 text-white shadow-sm shrink-0 transition active:scale-95">
+            Todos
+          </button>
+          <button onclick="setFilter('accessible')" data-filter="accessible" class="filter-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-zinc-100 dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 border border-zinc-200/70 dark:border-zinc-800 shrink-0 flex items-center gap-1.5 transition active:scale-95">
+            <i data-lucide="accessibility" class="w-3.5 h-3.5 text-emerald-500"></i>
+            <span>Accesible</span>
+          </button>
+          <button onclick="setFilter('near')" data-filter="near" class="filter-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-zinc-100 dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 border border-zinc-200/70 dark:border-zinc-800 shrink-0 flex items-center gap-1.5 transition active:scale-95">
+            <i data-lucide="map-pin" class="w-3.5 h-3.5 text-emerald-500"></i>
+            <span>Cercanos</span>
+          </button>
+          <button onclick="setFilter('fast')" data-filter="fast" class="filter-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-zinc-100 dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 border border-zinc-200/70 dark:border-zinc-800 shrink-0 flex items-center gap-1.5 transition active:scale-95">
+            <i data-lucide="zap" class="w-3.5 h-3.5 text-emerald-500"></i>
+            <span>Rutas rápidas</span>
+          </button>
+        </div>
+
+        <!-- Cabecera de sección dinámica según perfil -->
+        <div class="flex items-center justify-between mb-2 shrink-0">
+          <span id="listSectionTitle" class="text-xs font-bold uppercase tracking-wider text-zinc-400">Estaciones y Mapas Cercanos</span>
+          <span id="stationsCountBadge" class="text-[11px] font-bold text-emerald-600 dark:text-emerald-400">5 disponibles</span>
+        </div>
+
+        <!-- Lista Desplazable de Estaciones -->
+        <div id="stationsListContainer" class="flex-1 overflow-y-auto no-scrollbar space-y-2.5 pr-0.5">
+          <!-- Renderizado dinámico con JS -->
+        </div>
+      </div>
+
+      <!-- ===================================================================
+           VISTA B: DETALLE DE ESTACIÓN SELECCIONADA (Horarios, Rutas + Info e Incidentes abajo)
+      ==================================================================== -->
+      <div id="stationDetailView" class="hidden flex-1 flex-col overflow-y-auto no-scrollbar px-4 pt-3.5 pb-24 bg-white dark:bg-black">
+        <!-- Botón volver + Título Estación -->
+        <div class="flex items-center justify-between mb-3">
+          <button onclick="closeStationDetail()" class="h-9 px-3 rounded-xl bg-zinc-100 dark:bg-zinc-900 text-zinc-700 dark:text-zinc-200 text-xs font-bold flex items-center gap-1.5 active:scale-95 transition">
+            <i data-lucide="arrow-left" class="w-4 h-4"></i>
+            <span>Volver</span>
+          </button>
+
+          <span id="detailLineBadge" class="px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+            Línea 1 • Troncal
+          </span>
+        </div>
+
+        <!-- Información Principal de la Estación -->
+        <div class="p-4 rounded-2xl bg-zinc-50 dark:bg-zinc-900/90 border border-zinc-200/80 dark:border-zinc-800 mb-3">
+          <div class="flex items-start justify-between gap-2 mb-2">
+            <div>
+              <h2 id="detailStationName" class="text-lg font-extrabold tracking-tight">Estación Central</h2>
+              <p id="detailStationAddress" class="text-xs text-zinc-500 dark:text-zinc-400">Av. Principal 450 • A 180m</p>
+            </div>
+            <button id="confirmRouteBtn" onclick="confirmStationRoute()" class="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold shadow-sm active:scale-95 transition flex items-center gap-1.5 shrink-0">
+              <i data-lucide="navigation-2" class="w-3.5 h-3.5"></i>
+              <span>Ir ahora</span>
+            </button>
+          </div>
+
+          <!-- Horarios y Próximo arribo -->
+          <div class="grid grid-cols-2 gap-2.5 mt-3 pt-3 border-t border-zinc-200/80 dark:border-zinc-800">
+            <div class="flex items-center gap-2">
+              <div class="w-8 h-8 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                <i data-lucide="clock" class="w-4 h-4"></i>
+              </div>
+              <div>
+                <span class="text-[10px] text-zinc-400 block font-medium">Horario</span>
+                <span id="detailSchedule" class="text-xs font-bold">05:00 - 23:30</span>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <div class="w-8 h-8 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                <i data-lucide="train-front" class="w-4 h-4"></i>
+              </div>
+              <div>
+                <span class="text-[10px] text-zinc-400 block font-medium">Próximo bus/tren</span>
+                <span id="detailNextArrival" class="text-xs font-bold text-emerald-600 dark:text-emerald-400">En 3 min</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Rutas disponibles -->
+          <div class="mt-3 pt-3 border-t border-zinc-200/80 dark:border-zinc-800">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block mb-1.5">Rutas disponibles</span>
+            <div id="detailRoutesChips" class="flex flex-wrap gap-1.5">
+              <!-- Chips dinámicos -->
+            </div>
+          </div>
+        </div>
+
+        <!-- ABAJITO DE LA INFO PRINCIPAL: ÍCONO DE INFO (i) Y REPORTES DE INCIDENTES -->
+        <div class="grid grid-cols-2 gap-2.5 mb-3">
+          <!-- Botón / Tarjeta Ícono Info (i) -->
+          <button onclick="toggleStationSubpanel('info')" id="btnSubpanelInfo"
+            class="p-3 rounded-2xl border-2 border-emerald-500 bg-emerald-50/70 dark:bg-emerald-950/30 flex items-center gap-2.5 text-left transition active:scale-[0.98]">
+            <div class="w-9 h-9 rounded-xl bg-emerald-500 text-white flex items-center justify-center shrink-0 font-extrabold text-base">
+              <i data-lucide="info" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <span class="text-xs font-extrabold block leading-tight">Información</span>
+              <span class="text-[10px] text-zinc-500 dark:text-zinc-400">Accesos y servicios</span>
+            </div>
+          </button>
+
+          <!-- Botón / Tarjeta Reportes de Incidentes -->
+          <button onclick="toggleStationSubpanel('incidents')" id="btnSubpanelIncidents"
+            class="p-3 rounded-2xl border-2 border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 flex items-center gap-2.5 text-left transition active:scale-[0.98]">
+            <div class="w-9 h-9 rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+              <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <div class="flex items-center gap-1">
+                <span class="text-xs font-extrabold block leading-tight">Incidentes</span>
+                <span id="incidentBadgeCount" class="px-1.5 py-0.2 rounded-full bg-amber-500 text-white text-[9px] font-bold">1</span>
+              </div>
+              <span class="text-[10px] text-zinc-500 dark:text-zinc-400">Estado en vivo</span>
+            </div>
+          </button>
+        </div>
+
+        <!-- Contenido desplegable de Información (i) -->
+        <div id="subpanelInfoContent" class="p-3.5 rounded-2xl bg-zinc-100/80 dark:bg-zinc-900/80 border border-zinc-200/70 dark:border-zinc-800 text-xs space-y-2">
+          <div class="flex items-center gap-2 font-bold text-zinc-800 dark:text-zinc-100">
+            <i data-lucide="info" class="w-4 h-4 text-emerald-500"></i>
+            <span>Detalles de accesibilidad y estación</span>
+          </div>
+          <p id="detailInfoText" class="text-zinc-600 dark:text-zinc-300 leading-relaxed">
+            Cuenta con ascensor operativo, rampas de acceso nivelado, señalética táctil y personal de apoyo en hora punta.
+          </p>
+          <div id="detailFacilities" class="flex flex-wrap gap-1.5 pt-1">
+            <!-- Badges de servicios -->
+          </div>
+        </div>
+
+        <!-- Contenido desplegable de Reportes de Incidentes -->
+        <div id="subpanelIncidentsContent" class="hidden p-3.5 rounded-2xl bg-zinc-100/80 dark:bg-zinc-900/80 border border-zinc-200/70 dark:border-zinc-800 text-xs space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-zinc-800 dark:text-zinc-100 flex items-center gap-1.5">
+              <i data-lucide="radio" class="w-4 h-4 text-amber-500"></i>
+              <span>Reportes recientes</span>
+            </span>
+            <span class="text-[10px] text-zinc-400">Actualizado hoy</span>
+          </div>
+
+          <div id="incidentsList" class="space-y-2">
+            <!-- Lista de incidentes -->
+          </div>
+
+          <!-- Formulario rápido para reportar incidente en la estación -->
+          <div class="pt-2 border-t border-zinc-200 dark:border-zinc-800 flex gap-2">
+            <input id="newIncidentInput" type="text" placeholder="Reportar demora, ascensor o incidencia..."
+              class="flex-1 h-9 px-3 rounded-xl bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-xs focus:outline-none focus:border-emerald-500" />
+            <button onclick="addStationIncident()" class="px-3 h-9 rounded-xl bg-emerald-500 text-white font-bold text-xs active:scale-95 transition shrink-0">
+              Enviar
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===================================================================
+           5. ASISTENTE IA INFERIOR CIRCULAR MULTICOLOR: "EVA MAPS"
+      ==================================================================== -->
+      <div class="absolute bottom-3 left-0 right-0 z-30 flex flex-col items-center pointer-events-none">
+        <div class="pointer-events-auto flex flex-col items-center">
+          <button id="evaMapsTrigger" onclick="openEvaMaps()" aria-label="Abrir asistente Eva Maps"
+            class="relative w-14 h-14 rounded-full flex items-center justify-center shadow-xl active:scale-90 transition group">
+            <!-- Halo multicolor animado -->
+            <span class="eva-ring absolute inset-0 rounded-full"></span>
+            <!-- Esfera principal multicolor -->
+            <span class="eva-orb relative w-14 h-14 rounded-full flex items-center justify-center text-white border-2 border-white dark:border-zinc-900 shadow-lg">
+              <i data-lucide="sparkles" class="w-6 h-6 transition-transform group-hover:scale-110"></i>
+            </span>
+          </button>
+          <span id="evaMapsLabel" class="mt-1 px-2.5 py-0.5 rounded-full bg-white/95 dark:bg-zinc-900/95 border border-zinc-200/80 dark:border-zinc-800 text-[10px] font-extrabold tracking-tight shadow-sm">
+            Eva Maps
+          </span>
+        </div>
+      </div>
+
+    </main>
+
+    <!-- =====================================================================
+         6. MODAL ASISTENTE MULTICOLOR "EVA MAPS" (CONSULTA MAPAS CERCANOS)
+    ====================================================================== -->
+    <div id="evaMapsModal" class="fixed sm:absolute inset-0 z-50 bg-black/50 backdrop-blur-xs hidden items-end justify-center">
+      <div class="w-full bg-white dark:bg-zinc-950 rounded-t-3xl border-t border-zinc-200 dark:border-zinc-800 p-5 shadow-2xl max-h-[82%] flex flex-col">
+        <!-- Header Eva Maps con borde multicolor -->
+        <div class="flex items-center justify-between pb-3.5 border-b border-zinc-200 dark:border-zinc-800">
+          <div class="flex items-center gap-3">
+            <div class="eva-orb w-10 h-10 rounded-full flex items-center justify-center text-white shadow-md">
+              <i data-lucide="sparkles" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <div class="flex items-center gap-1.5">
+                <h3 class="font-extrabold text-base">Eva Maps IA</h3>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-gradient-to-r from-emerald-500 via-blue-500 to-pink-500 text-white">Multicolor AI</span>
+              </div>
+              <p class="text-[11px] text-zinc-500 dark:text-zinc-400">Consulta mapas cercanos y rutas óptimas</p>
+            </div>
+          </div>
+          <button onclick="closeEvaMaps()" class="p-2 rounded-xl bg-zinc-100 dark:bg-zinc-900 text-zinc-600 dark:text-zinc-300 active:scale-95">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+
+        <!-- Aviso si está en Perfil Básico (permite probar o cambiar a Experimentado) -->
+        <div id="evaBasicNotice" class="hidden mt-3 p-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-between gap-2">
+          <p class="text-[11px] text-zinc-700 dark:text-zinc-300">
+            Estás en <strong>Perfil Básico</strong>. Activa el <strong>Perfil Experimentado</strong> para usar Eva Maps sin límites.
+          </p>
+          <button onclick="switchProfile('expert'); updateEvaModalState();" class="px-2.5 py-1.5 rounded-xl bg-emerald-500 text-white text-[11px] font-bold shrink-0">
+            Activar
+          </button>
+        </div>
+
+        <!-- Historial de conversación Eva Maps -->
+        <div id="evaChatMessages" class="flex-1 overflow-y-auto no-scrollbar py-4 space-y-3 min-h-[180px]">
+          <div class="p-3.5 rounded-2xl rounded-tl-sm bg-zinc-100 dark:bg-zinc-900 text-xs leading-relaxed">
+            ¡Hola! Soy <strong>Eva Maps</strong> 🌈. Puedo localizar mapas cercanos sin conexión, rutas accesibles o estaciones con menor afluencia. ¿Qué mapa necesitas consultar hoy?
+          </div>
+        </div>
+
+        <!-- Sugerencias rápidas de consulta -->
+        <div class="flex gap-2 overflow-x-auto no-scrollbar pb-3">
+          <button onclick="askEvaPreset('Mapas cercanos disponibles')" class="px-3 py-1.5 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-[11px] font-semibold shrink-0 hover:border-emerald-500 transition">
+            🗺️ Mapas cercanos
+          </button>
+          <button onclick="askEvaPreset('Ruta más rápida sin escaleras')" class="px-3 py-1.5 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-[11px] font-semibold shrink-0 hover:border-emerald-500 transition">
+            ♿ Ruta sin escaleras
+          </button>
+          <button onclick="askEvaPreset('Estaciones con menos tráfico')" class="px-3 py-1.5 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-[11px] font-semibold shrink-0 hover:border-emerald-500 transition">
+            ⚡ Menos tráfico
+          </button>
+        </div>
+
+        <!-- Input de consulta Eva Maps -->
+        <form onsubmit="handleEvaSubmit(event)" class="flex items-center gap-2 pt-1">
+          <input id="evaPromptInput" type="text" placeholder="Pregunta a Eva Maps sobre mapas cercanos..."
+            class="flex-1 h-11 px-4 rounded-2xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs font-medium focus:outline-none focus:border-emerald-500" />
+          <button type="submit" class="eva-orb w-11 h-11 rounded-2xl text-white flex items-center justify-center shadow-md active:scale-95 transition shrink-0">
+            <i data-lucide="send" class="w-4 h-4"></i>
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <!-- =====================================================================
+         7. MODAL "BUG BASH" (MARIQUITA — REPORTE DE FALLOS DE LA APP)
+    ====================================================================== -->
+    <div id="bugBashModal" class="fixed sm:absolute inset-0 z-50 bg-black/50 backdrop-blur-xs hidden items-center justify-center p-5">
+      <div class="w-full max-w-sm bg-white dark:bg-zinc-950 rounded-3xl border border-zinc-200 dark:border-zinc-800 p-5 shadow-2xl">
+        <div class="flex items-center justify-between mb-4">
+          <div class="flex items-center gap-2.5">
+            <div class="w-10 h-10 rounded-2xl bg-red-500/10 flex items-center justify-center text-xl">
+              🐞
+            </div>
+            <div>
+              <h3 class="font-extrabold text-base">Bug Bash</h3>
+              <p class="text-[11px] text-zinc-500 dark:text-zinc-400">Ayúdanos a mejorar Ruta Fácil</p>
+            </div>
+          </div>
+          <button onclick="closeBugBashModal()" class="p-2 rounded-xl bg-zinc-100 dark:bg-zinc-900 text-zinc-500">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <div class="space-y-3">
+          <div>
+            <label class="text-[11px] font-bold uppercase tracking-wider text-zinc-400 block mb-1.5">Tipo de reporte</label>
+            <div class="grid grid-cols-3 gap-2">
+              <button type="button" onclick="selectBugType(this, 'Mapa')" class="bug-type-btn py-2 px-2 rounded-xl border-2 border-emerald-500 bg-emerald-500/10 text-xs font-bold">
+                🗺️ Mapa
+              </button>
+              <button type="button" onclick="selectBugType(this, 'Horario')" class="bug-type-btn py-2 px-2 rounded-xl border border-zinc-200 dark:border-zinc-800 text-xs font-semibold">
+                🕒 Horario
+              </button>
+              <button type="button" onclick="selectBugType(this, 'Diseño')" class="bug-type-btn py-2 px-2 rounded-xl border border-zinc-200 dark:border-zinc-800 text-xs font-semibold">
+                🎨 Diseño
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <label class="text-[11px] font-bold uppercase tracking-wider text-zinc-400 block mb-1.5">Descripción breve</label>
+            <textarea id="bugDescription" rows="3" placeholder="Describe qué ocurrió o qué podemos optimizar..."
+              class="w-full p-3 rounded-2xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs focus:outline-none focus:border-emerald-500 resize-none"></textarea>
+          </div>
+
+          <button onclick="submitBugBash()" class="w-full py-3.5 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-xs shadow-lg shadow-emerald-500/20 active:scale-[0.98] transition flex items-center justify-center gap-2">
+            <i data-lucide="check" class="w-4 h-4"></i>
+            <span>Enviar reporte Bug Bash</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- =====================================================================
+         8. TOAST / NOTIFICACIÓN FLOTANTE MINIMALISTA (SIN ALERT)
+    ====================================================================== -->
+    <div id="toastMessage" class="fixed sm:absolute top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-2xl bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 text-xs font-bold shadow-xl opacity-0 pointer-events-none transition-all duration-300 flex items-center gap-2 whitespace-nowrap">
+      <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-500"></i>
+      <span id="toastText">Acción confirmada</span>
+    </div>
+
+  </div>
+
+  <!-- =======================================================================
+       LÓGICA DE APLICACIÓN (ESTADO, MAPA, FILTROS, INCIDENTES Y EVA MAPS)
+  ======================================================================== -->
+  <script>
+    // Datos base de estaciones y mapas cercanos
+    const stationsData = [
+      {
+        id: 'st-central',
+        name: 'Estación Central',
+        line: 'Línea 1 • Troncal',
+        lineColor: '#10B981',
+        distance: '180 m',
+        timeWalk: '2 min a pie',
+        schedule: '05:00 - 23:30',
+        nextArrival: 'En 3 min',
+        routes: ['Expreso 101', 'Ruta Verde A', 'Alimentador Sur'],
+        accessible: true,
+        near: true,
+        fast: true,
+        coords: { x: 155, y: 160 },
+        info: 'Estación 100% accesible con ascensores panorámicos, pisos podotáctiles, baños adaptados y asistencia personal permanente.',
+        facilities: ['Ascensor activo', 'Rampa nivelada', 'Wi-Fi Gratis', 'Asistencia'],
+        incidents: [
+          { text: 'Ascensor Norte en mantenimiento preventivo (usar Ascensor Sur).', time: 'Hace 18 min' }
+        ]
+      },
+      {
+        id: 'st-parque',
+        name: 'Parque Alameda',
+        line: 'Línea 1 • Troncal',
+        lineColor: '#10B981',
+        distance: '420 m',
+        timeWalk: '5 min a pie',
+        schedule: '05:15 - 23:15',
+        nextArrival: 'En 5 min',
+        routes: ['Ruta Verde A', 'Circular Centro'],
+        accessible: true,
+        near: true,
+        fast: false,
+        coords: { x: 85, y: 235 },
+        info: 'Acceso a nivel de calle sin escaleras. Zona tranquila con iluminación reforzada y bancas de descanso.',
+        facilities: ['Acceso a nivel', 'Bancas', 'Señalética clara'],
+        incidents: []
+      },
+      {
+        id: 'st-norte',
+        name: 'Terminal Norte',
+        line: 'Línea 2 • Expreso',
+        lineColor: '#3B82F6',
+        distance: '850 m',
+        timeWalk: '10 min a pie',
+        schedule: '04:45 - 00:00',
+        nextArrival: 'En 2 min',
+        routes: ['Expreso 202', 'Interurbano N1', 'Ruta Rápida'],
+        accessible: true,
+        near: false,
+        fast: true,
+        coords: { x: 110, y: 65 },
+        info: 'Hub de conexión rápida con transferencia directa entre Línea 1 y Línea 2 mediante pasarela cubierta.',
+        facilities: ['Ascensor activo', 'Conexión rápida', 'Pantallas LED'],
+        incidents: [
+          { text: 'Alta afluencia en hora punta, frecuencia reforzada cada 2 min.', time: 'Hace 7 min' }
+        ]
+      },
+      {
+        id: 'st-mirador',
+        name: 'Mirador Este',
+        line: 'Línea 1 • Troncal',
+        lineColor: '#10B981',
+        distance: '1.1 km',
+        timeWalk: '13 min a pie',
+        schedule: '05:30 - 23:00',
+        nextArrival: 'En 6 min',
+        routes: ['Ruta Verde B', 'Expreso 101'],
+        accessible: false,
+        near: false,
+        fast: true,
+        coords: { x: 270, y: 95 },
+        info: 'Estación elevada con escaleras mecánicas. Se recomienda Estación Central si requiere ascensor.',
+        facilities: ['Escaleras mecánicas', 'Bicicletero'],
+        incidents: []
+      },
+      {
+        id: 'st-sur',
+        name: 'Plaza del Sur',
+        line: 'Línea 2 • Expreso',
+        lineColor: '#3B82F6',
+        distance: '640 m',
+        timeWalk: '8 min a pie',
+        schedule: '05:00 - 23:30',
+        nextArrival: 'En 4 min',
+        routes: ['Expreso 202', 'Alimentador Sur'],
+        accessible: true,
+        near: true,
+        fast: true,
+        coords: { x: 245, y: 242 },
+        info: 'Mapa descargable disponible para navegación offline. Rampas amplias en ambos ingresos.',
+        facilities: ['Rampa amplia', 'Mapa Offline', 'Asistencia'],
+        incidents: []
+      }
+    ];
+
+    // Estado global de la aplicación
+    const appState = {
+      user: null,         // { name, email, isGuest }
+      authMode: 'login',  // 'login' | 'register'
+      profile: 'basic',   // 'basic' | 'expert'
+      theme: 'light',     // 'light' | 'dark'
+      activeFilter: 'all',
+      selectedStationId: null,
+      mapZoom: 1,
+      selectedBugType: 'Mapa'
+    };
+
+    // Inicialización al cargar
+    window.addEventListener('DOMContentLoaded', () => {
+      lucide.createIcons();
+      restoreSession();
+      renderMapPins();
+      renderStationsList();
+    });
+
+    /* =====================================================================
+       0. GESTIÓN DE INICIO DE SESIÓN / REGISTRO Y LOCALSTORAGE
+    ====================================================================== */
+    function restoreSession() {
+      try {
+        const savedUser = localStorage.getItem('rutaFacil_user');
+        const savedProfile = localStorage.getItem('rutaFacil_profile');
+        const savedTheme = localStorage.getItem('rutaFacil_theme');
+
+        if (savedTheme) {
+          setTheme(savedTheme);
+        }
+
+        if (savedUser) {
+          appState.user = JSON.parse(savedUser);
+          updateSidebarUserUI();
+          document.getElementById('authScreen').classList.add('hidden');
+
+          if (savedProfile) {
+            appState.profile = savedProfile;
+            selectSurveyProfile(savedProfile);
+            applyProfileUI();
+            document.getElementById('onboardingScreen').classList.add('hidden');
+          }
+        }
+      } catch (e) {
+        // Fallback silencioso si localStorage no está disponible
+      }
+    }
+
+    function switchAuthTab(mode) {
+      appState.authMode = mode;
+      const tabLogin = document.getElementById('tabLogin');
+      const tabRegister = document.getElementById('tabRegister');
+      const nameWrapper = document.getElementById('authNameWrapper');
+      const heading = document.getElementById('authHeading');
+      const subheading = document.getElementById('authSubheading');
+      const submitBtn = document.getElementById('authSubmitBtn');
+
+      if (mode === 'login') {
+        tabLogin.className = 'py-2.5 rounded-xl text-xs font-bold bg-white dark:bg-zinc-950 text-zinc-900 dark:text-white shadow-sm transition';
+        tabRegister.className = 'py-2.5 rounded-xl text-xs font-bold text-zinc-500 dark:text-zinc-400 transition';
+        nameWrapper.classList.add('hidden');
+        heading.textContent = 'Bienvenido de nuevo';
+        subheading.textContent = 'Inicia sesión para sincronizar tus mapas cercanos, preferencias de accesibilidad y reportes.';
+        submitBtn.innerHTML = '<span>Entrar a Ruta Fácil</span><i data-lucide="arrow-right" class="w-4 h-4"></i>';
+      } else {
+        tabRegister.className = 'py-2.5 rounded-xl text-xs font-bold bg-white dark:bg-zinc-950 text-zinc-900 dark:text-white shadow-sm transition';
+        tabLogin.className = 'py-2.5 rounded-xl text-xs font-bold text-zinc-500 dark:text-zinc-400 transition';
+        nameWrapper.classList.remove('hidden');
+        heading.textContent = 'Crea tu cuenta';
+        subheading.textContent = 'Guarda tus rutas favoritas, mapas sin conexión y configura tu perfil de movilidad.';
+        submitBtn.innerHTML = '<span>Crear cuenta y continuar</span><i data-lucide="arrow-right" class="w-4 h-4"></i>';
+      }
+      lucide.createIcons();
+    }
+
+    function togglePasswordVisibility() {
+      const input = document.getElementById('authPasswordInput');
+      const icon = document.getElementById('eyeIcon');
+      if (input.type === 'password') {
+        input.type = 'text';
+        icon.setAttribute('data-lucide', 'eye-off');
+      } else {
+        input.type = 'password';
+        icon.setAttribute('data-lucide', 'eye');
+      }
+      lucide.createIcons();
+    }
+
+    function handleAuthSubmit(e) {
+      e.preventDefault();
+      const email = document.getElementById('authEmailInput').value.trim();
+      const rawName = document.getElementById('authNameInput').value.trim();
+      if (!email) return;
+
+      const derivedName = rawName || email.split('@')[0].replace(/[._-]/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+      completeAuthentication({
+        name: derivedName,
+        email: email,
+        isGuest: false
+      });
+    }
+
+    function loginWithProvider(provider) {
+      completeAuthentication({
+        name: `Usuario ${provider}`,
+        email: `viajero.${provider.toLowerCase()}@rutafacil.app`,
+        isGuest: false
+      });
+    }
+
+    function continueAsGuest() {
+      completeAuthentication({
+        name: 'Viajero Invitado',
+        email: 'Sesión local sin cuenta',
+        isGuest: true
+      });
+    }
+
+    function completeAuthentication(userObj) {
+      appState.user = userObj;
+      try {
+        localStorage.setItem('rutaFacil_user', JSON.stringify(userObj));
+      } catch (e) {}
+
+      updateSidebarUserUI();
+
+      const authScreen = document.getElementById('authScreen');
+      authScreen.classList.add('opacity-0', 'pointer-events-none', 'scale-95');
+
+      // Asegurar que la encuesta inicial esté visible tras iniciar sesión
+      const onboarding = document.getElementById('onboardingScreen');
+      onboarding.classList.remove('hidden', 'opacity-0', 'pointer-events-none', 'scale-95');
+
+      showToast(userObj.isGuest ? 'Modo invitado iniciado' : `Hola, ${userObj.name}`);
+    }
+
+    function updateSidebarUserUI() {
+      if (!appState.user) return;
+      const { name, email, isGuest } = appState.user;
+      const initials = name
+        .split(' ')
+        .map(part => part[0])
+        .slice(0, 2)
+        .join('')
+        .toUpperCase();
+
+      document.getElementById('sidebarUserAvatar').textContent = initials || 'RF';
+      document.getElementById('sidebarUserName').textContent = name;
+      document.getElementById('sidebarUserEmail').textContent = email;
+      document.getElementById('sidebarAuthBadge').textContent = isGuest ? 'Invitado' : 'Verificado';
+      document.getElementById('sidebarLogoutLabel').textContent = isGuest ? 'Salir de modo invitado' : 'Cerrar sesión';
+    }
+
+    function logoutUser() {
+      closeSidebar();
+      appState.user = null;
+      try {
+        localStorage.removeItem('rutaFacil_user');
+        localStorage.removeItem('rutaFacil_profile');
+      } catch (e) {}
+
+      const authScreen = document.getElementById('authScreen');
+      authScreen.classList.remove('hidden', 'opacity-0', 'pointer-events-none', 'scale-95');
+      showToast('Sesión cerrada');
+    }
+
+    /* =====================================================================
+       1. ENCUESTA INICIAL (ONBOARDING) Y GESTIÓN DE PERFILES
+    ====================================================================== */
+    function selectSurveyProfile(profile) {
+      appState.profile = profile;
+      const optBasic = document.getElementById('optBasic');
+      const optExpert = document.getElementById('optExpert');
+      const checkBasic = document.getElementById('checkBasic');
+      const checkExpert = document.getElementById('checkExpert');
+
+      if (profile === 'basic') {
+        optBasic.className = 'w-full text-left p-4 rounded-2xl border-2 border-emerald-500 bg-emerald-50/60 dark:bg-emerald-950/30 transition-all active:scale-[0.99] flex items-start gap-3.5';
+        optExpert.className = 'w-full text-left p-4 rounded-2xl border-2 border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-900/50 transition-all active:scale-[0.99] flex items-start gap-3.5';
+        checkBasic.className = 'w-5 h-5 rounded-full bg-emerald-500 text-white flex items-center justify-center';
+        checkBasic.innerHTML = '<i data-lucide="check" class="w-3.5 h-3.5"></i>';
+        checkExpert.className = 'w-5 h-5 rounded-full border-2 border-zinc-300 dark:border-zinc-700 flex items-center justify-center';
+        checkExpert.innerHTML = '';
+      } else {
+        optExpert.className = 'w-full text-left p-4 rounded-2xl border-2 border-emerald-500 bg-emerald-50/60 dark:bg-emerald-950/30 transition-all active:scale-[0.99] flex items-start gap-3.5';
+        optBasic.className = 'w-full text-left p-4 rounded-2xl border-2 border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-900/50 transition-all active:scale-[0.99] flex items-start gap-3.5';
+        checkExpert.className = 'w-5 h-5 rounded-full bg-emerald-500 text-white flex items-center justify-center';
+        checkExpert.innerHTML = '<i data-lucide="check" class="w-3.5 h-3.5"></i>';
+        checkBasic.className = 'w-5 h-5 rounded-full border-2 border-zinc-300 dark:border-zinc-700 flex items-center justify-center';
+        checkBasic.innerHTML = '';
+      }
+      lucide.createIcons();
+    }
+
+    function toggleNeed(btn) {
+      btn.classList.toggle('border-emerald-500');
+      btn.classList.toggle('bg-emerald-500/10');
+      btn.classList.toggle('text-emerald-700');
+      btn.classList.toggle('dark:text-emerald-300');
+    }
+
+    function finishOnboarding() {
+      const onboarding = document.getElementById('onboardingScreen');
+      onboarding.classList.add('opacity-0', 'pointer-events-none', 'scale-95');
+      try {
+        localStorage.setItem('rutaFacil_profile', appState.profile);
+      } catch (e) {}
+      applyProfileUI();
+      showToast(appState.profile === 'basic' ? 'Perfil Básico activado' : 'Perfil Experimentado + Eva Maps');
+    }
+
+    function reopenOnboarding() {
+      closeSidebar();
+      const onboarding = document.getElementById('onboardingScreen');
+      onboarding.classList.remove('hidden', 'opacity-0', 'pointer-events-none', 'scale-95');
+    }
+
+    function switchProfile(profile) {
+      appState.profile = profile;
+      try {
+        localStorage.setItem('rutaFacil_profile', profile);
+      } catch (e) {}
+      selectSurveyProfile(profile);
+      applyProfileUI();
+      renderStationsList();
+      showToast(profile === 'basic' ? 'Cambiado a Perfil Básico' : 'Cambiado a Perfil Experimentado');
+    }
+
+    function applyProfileUI() {
+      const isBasic = appState.profile === 'basic';
+      document.getElementById('headerProfileIndicator').textContent = isBasic ? 'Perfil Básico' : 'Experimentado';
+      document.getElementById('sidebarProfileBadge').textContent = isBasic ? 'Perfil Básico' : 'Perfil Experimentado';
+      document.getElementById('listSectionTitle').textContent = isBasic
+        ? 'Mapas y Estaciones Guiadas'
+        : 'Red Completa • Telemetría en Vivo';
+
+      // Actualizar botones en sidebar gris
+      const sideBasic = document.getElementById('sideProfileBasic');
+      const sideExpert = document.getElementById('sideProfileExpert');
+
+      if (isBasic) {
+        sideBasic.className = 'w-full p-3 rounded-2xl flex items-center justify-between text-left bg-emerald-500 text-white font-semibold text-xs shadow-sm transition active:scale-[0.98]';
+        sideExpert.className = 'w-full p-3 rounded-2xl flex items-center justify-between text-left bg-zinc-300/60 dark:bg-zinc-800/80 text-zinc-800 dark:text-zinc-200 font-semibold text-xs transition active:scale-[0.98]';
+        // En perfil básico preseleccionar filtro accesible si está en 'all'
+        setFilter('accessible');
+      } else {
+        sideExpert.className = 'w-full p-3 rounded-2xl flex items-center justify-between text-left bg-emerald-500 text-white font-semibold text-xs shadow-sm transition active:scale-[0.98]';
+        sideBasic.className = 'w-full p-3 rounded-2xl flex items-center justify-between text-left bg-zinc-300/60 dark:bg-zinc-800/80 text-zinc-800 dark:text-zinc-200 font-semibold text-xs transition active:scale-[0.98]';
+        setFilter('all');
+      }
+
+      // Actualizar etiqueta de Eva Maps
+      const evaLabel = document.getElementById('evaMapsLabel');
+      evaLabel.textContent = isBasic ? 'Eva Maps' : 'Eva Maps IA • Activo';
+    }
+
+    /* =====================================================================
+       2. TEMA CLARO (BLANCO) / OSCURO (NEGRO) Y BARRA LATERAL GRIS
+    ====================================================================== */
+    function toggleTheme() {
+      setTheme(appState.theme === 'light' ? 'dark' : 'light');
+    }
+
+    function setTheme(theme) {
+      appState.theme = theme;
+      try {
+        localStorage.setItem('rutaFacil_theme', theme);
+      } catch (e) {}
+      const html = document.documentElement;
+      const btnLight = document.getElementById('btnLightMode');
+      const btnDark = document.getElementById('btnDarkMode');
+
+      if (theme === 'dark') {
+        html.classList.add('dark');
+        btnDark.className = 'py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 bg-zinc-950 text-white shadow-sm transition';
+        btnLight.className = 'py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 text-zinc-600 dark:text-zinc-400 transition';
+      } else {
+        html.classList.remove('dark');
+        btnLight.className = 'py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 bg-white text-zinc-900 shadow-sm transition';
+        btnDark.className = 'py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 text-zinc-600 dark:text-zinc-400 transition';
+      }
+    }
+
+    function openSidebar() {
+      const overlay = document.getElementById('sidebarOverlay');
+      const drawer = document.getElementById('sidebarDrawer');
+      overlay.classList.remove('opacity-0', 'pointer-events-none');
+      drawer.classList.remove('-translate-x-full');
+    }
+
+    function closeSidebar() {
+      const overlay = document.getElementById('sidebarOverlay');
+      const drawer = document.getElementById('sidebarDrawer');
+      overlay.classList.add('opacity-0', 'pointer-events-none');
+      drawer.classList.add('-translate-x-full');
+    }
+
+    /* =====================================================================
+       3. MAPA INTERACTIVO (PARTE 1 SUPERIOR)
+    ====================================================================== */
+    function renderMapPins() {
+      const layer = document.getElementById('mapStationsLayer');
+      layer.innerHTML = '';
+
+      stationsData.forEach(st => {
+        const isSelected = appState.selectedStationId === st.id;
+        const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+        g.setAttribute('transform', `translate(${st.coords.x}, ${st.coords.y})`);
+        g.setAttribute('class', 'station-pin');
+        g.onclick = () => selectStation(st.id);
+
+        // Halo si está seleccionada
+        if (isSelected) {
+          const halo = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+          halo.setAttribute('r', '18');
+          halo.setAttribute('fill', '#10B981');
+          halo.setAttribute('opacity', '0.28');
+          g.appendChild(halo);
+        }
+
+        // Círculo del pin
+        const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        circle.setAttribute('r', isSelected ? '10' : '8');
+        circle.setAttribute('fill', isSelected ? '#10B981' : '#FFFFFF');
+        circle.setAttribute('stroke', isSelected ? '#064E3B' : st.lineColor);
+        circle.setAttribute('stroke-width', '3');
+        g.appendChild(circle);
+
+        // Etiqueta de nombre
+        const labelBg = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+        const textWidth = st.name.length * 5.6 + 12;
+        labelBg.setAttribute('x', -textWidth / 2);
+        labelBg.setAttribute('y', -25);
+        labelBg.setAttribute('width', textWidth);
+        labelBg.setAttribute('height', '16');
+        labelBg.setAttribute('rx', '6');
+        labelBg.setAttribute('fill', isSelected ? '#10B981' : '#18181B');
+        labelBg.setAttribute('opacity', '0.9');
+        g.appendChild(labelBg);
+
+        const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+        text.setAttribute('y', -14);
+        text.setAttribute('text-anchor', 'middle');
+        text.setAttribute('fill', '#FFFFFF');
+        text.setAttribute('font-size', '9');
+        text.setAttribute('font-weight', '700');
+        text.textContent = st.name;
+        g.appendChild(text);
+
+        layer.appendChild(g);
+      });
+    }
+
+    function zoomMap(delta) {
+      appState.mapZoom = Math.min(1.8, Math.max(0.8, appState.mapZoom + delta));
+      document.getElementById('mapViewport').style.transform = `scale(${appState.mapZoom})`;
+    }
+
+    function resetMapZoom() {
+      appState.mapZoom = 1;
+      document.getElementById('mapViewport').style.transform = 'scale(1)';
+      showToast('Mapa centrado en tu ubicación');
+    }
+
+    /* =====================================================================
+       4. BUSCADOR, FILTROS Y LISTA DE ESTACIONES (PARTE 2 INFERIOR)
+    ====================================================================== */
+    function setFilter(filterKey) {
+      appState.activeFilter = filterKey;
+      document.querySelectorAll('.filter-btn').forEach(btn => {
+        if (btn.dataset.filter === filterKey) {
+          btn.className = 'filter-btn px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-500 text-white shadow-sm shrink-0 flex items-center gap-1.5 transition active:scale-95';
+        } else {
+          btn.className = 'filter-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-zinc-100 dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 border border-zinc-200/70 dark:border-zinc-800 shrink-0 flex items-center gap-1.5 transition active:scale-95';
+        }
+      });
+      renderStationsList();
+    }
+
+    function clearSearch() {
+      const input = document.getElementById('stationSearchInput');
+      input.value = '';
+      renderStationsList();
+    }
+
+    function renderStationsList() {
+      const query = document.getElementById('stationSearchInput').value.trim().toLowerCase();
+      const clearBtn = document.getElementById('clearSearchBtn');
+      clearBtn.classList.toggle('hidden', query.length === 0);
+
+      const filtered = stationsData.filter(st => {
+        const matchesQuery =
+          st.name.toLowerCase().includes(query) ||
+          st.line.toLowerCase().includes(query) ||
+          st.routes.some(r => r.toLowerCase().includes(query));
+
+        if (!matchesQuery) return false;
+        if (appState.activeFilter === 'accessible') return st.accessible;
+        if (appState.activeFilter === 'near') return st.near;
+        if (appState.activeFilter === 'fast') return st.fast;
+        return true;
+      });
+
+      document.getElementById('stationsCountBadge').textContent = `${filtered.length} disponibles`;
+      const container = document.getElementById('stationsListContainer');
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="p-6 text-center rounded-2xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200/70 dark:border-zinc-800">
+            <p class="text-xs font-semibold text-zinc-500">No se encontraron estaciones con ese filtro.</p>
+            <button onclick="setFilter('all'); clearSearch();" class="mt-2 px-3 py-1.5 rounded-xl bg-emerald-500 text-white text-xs font-bold">Restablecer filtros</button>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = filtered.map(st => `
+        <button onclick="selectStation('${st.id}')"
+          class="w-full p-3.5 rounded-2xl bg-zinc-50 hover:bg-zinc-100 dark:bg-zinc-900/90 dark:hover:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 flex items-center justify-between gap-3 text-left transition active:scale-[0.99]">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-10 h-10 rounded-2xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0 font-extrabold text-xs">
+              <i data-lucide="map-pin" class="w-5 h-5"></i>
+            </div>
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5">
+                <span class="font-bold text-sm truncate">${st.name}</span>
+                ${st.accessible ? '<span title="Accesible" class="px-1.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 text-[9px] font-bold">♿</span>' : ''}
+                ${st.incidents.length > 0 ? '<span title="Aviso activo" class="w-2 h-2 rounded-full bg-amber-500"></span>' : ''}
+              </div>
+              <span class="text-[11px] text-zinc-500 dark:text-zinc-400 block truncate">${st.line} • ${st.routes[0]}</span>
+            </div>
+          </div>
+
+          <div class="text-right shrink-0">
+            <span class="text-xs font-extrabold text-emerald-600 dark:text-emerald-400 block">${st.nextArrival}</span>
+            <span class="text-[10px] text-zinc-400">${st.distance}</span>
+          </div>
+        </button>
+      `).join('');
+
+      lucide.createIcons();
+    }
+
+    /* =====================================================================
+       5. SELECCIÓN DE ESTACIÓN + INFO (i) + REPORTES DE INCIDENTES
+    ====================================================================== */
+    function selectStation(stationId) {
+      const station = stationsData.find(s => s.id === stationId);
+      if (!station) return;
+
+      appState.selectedStationId = stationId;
+      renderMapPins();
+
+      // Rellenar datos principales
+      document.getElementById('detailStationName').textContent = station.name;
+      document.getElementById('detailStationAddress').textContent = `${station.line} • A ${station.distance} (${station.timeWalk})`;
+      document.getElementById('detailLineBadge').textContent = station.line;
+      document.getElementById('detailSchedule').textContent = station.schedule;
+      document.getElementById('detailNextArrival').textContent = station.nextArrival;
+
+      // Rutas
+      document.getElementById('detailRoutesChips').innerHTML = station.routes.map(r => `
+        <span class="px-2.5 py-1 rounded-xl bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-[11px] font-bold text-zinc-700 dark:text-zinc-200">
+          ${r}
+        </span>
+      `).join('');
+
+      // Info (i)
+      document.getElementById('detailInfoText').textContent = station.info;
+      document.getElementById('detailFacilities').innerHTML = station.facilities.map(f => `
+        <span class="px-2 py-0.5 rounded-lg bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold">
+          ✓ ${f}
+        </span>
+      `).join('');
+
+      // Incidentes
+      renderStationIncidents(station);
+
+      // Mostrar vista detalle y ocultar lista
+      document.getElementById('searchListView').classList.add('hidden');
+      const detailView = document.getElementById('stationDetailView');
+      detailView.classList.remove('hidden');
+      detailView.classList.add('flex');
+
+      // Abrir por defecto la pestaña de Info (i)
+      toggleStationSubpanel('info');
+      lucide.createIcons();
+    }
+
+    function closeStationDetail() {
+      appState.selectedStationId = null;
+      renderMapPins();
+      const detailView = document.getElementById('stationDetailView');
+      detailView.classList.add('hidden');
+      detailView.classList.remove('flex');
+      document.getElementById('searchListView').classList.remove('hidden');
+    }
+
+    function toggleStationSubpanel(tab) {
+      const btnInfo = document.getElementById('btnSubpanelInfo');
+      const btnInc = document.getElementById('btnSubpanelIncidents');
+      const contentInfo = document.getElementById('subpanelInfoContent');
+      const contentInc = document.getElementById('subpanelIncidentsContent');
+
+      if (tab === 'info') {
+        btnInfo.className = 'p-3 rounded-2xl border-2 border-emerald-500 bg-emerald-50/70 dark:bg-emerald-950/30 flex items-center gap-2.5 text-left transition active:scale-[0.98]';
+        btnInc.className = 'p-3 rounded-2xl border-2 border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 flex items-center gap-2.5 text-left transition active:scale-[0.98]';
+        contentInfo.classList.remove('hidden');
+        contentInc.classList.add('hidden');
+      } else {
+        btnInc.className = 'p-3 rounded-2xl border-2 border-emerald-500 bg-emerald-50/70 dark:bg-emerald-950/30 flex items-center gap-2.5 text-left transition active:scale-[0.98]';
+        btnInfo.className = 'p-3 rounded-2xl border-2 border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 flex items-center gap-2.5 text-left transition active:scale-[0.98]';
+        contentInc.classList.remove('hidden');
+        contentInfo.classList.add('hidden');
+      }
+    }
+
+    function renderStationIncidents(station) {
+      document.getElementById('incidentBadgeCount').textContent = station.incidents.length;
+      const list = document.getElementById('incidentsList');
+
+      if (station.incidents.length === 0) {
+        list.innerHTML = `<p class="text-[11px] text-zinc-500 dark:text-zinc-400">Sin incidentes reportados. Servicio operando con normalidad.</p>`;
+        return;
+      }
+
+      list.innerHTML = station.incidents.map(inc => `
+        <div class="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/25 flex items-start justify-between gap-2">
+          <span class="text-[11px] font-medium text-zinc-800 dark:text-zinc-200">${inc.text}</span>
+          <span class="text-[9px] font-bold text-amber-600 dark:text-amber-400 shrink-0">${inc.time}</span>
+        </div>
+      `).join('');
+    }
+
+    function addStationIncident() {
+      const input = document.getElementById('newIncidentInput');
+      const text = input.value.trim();
+      if (!text || !appState.selectedStationId) return;
+
+      const station = stationsData.find(s => s.id === appState.selectedStationId);
+      station.incidents.unshift({ text, time: 'Ahora mismo' });
+      input.value = '';
+      renderStationIncidents(station);
+      renderStationsList();
+      showToast('Incidente reportado a la comunidad');
+    }
+
+    function confirmStationRoute() {
+      const station = stationsData.find(s => s.id === appState.selectedStationId);
+      if (!station) return;
+      showToast(`Ruta confirmada hacia ${station.name}`);
+    }
+
+    /* =====================================================================
+       6. ASISTENTE IA CIRCULAR MULTICOLOR: "EVA MAPS"
+    ====================================================================== */
+    function openEvaMaps() {
+      const modal = document.getElementById('evaMapsModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      updateEvaModalState();
+      lucide.createIcons();
+    }
+
+    function closeEvaMaps() {
+      const modal = document.getElementById('evaMapsModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function updateEvaModalState() {
+      const notice = document.getElementById('evaBasicNotice');
+      notice.classList.toggle('hidden', appState.profile === 'expert');
+    }
+
+    function askEvaPreset(question) {
+      document.getElementById('evaPromptInput').value = question;
+      handleEvaSubmit(new Event('submit'));
+    }
+
+    function handleEvaSubmit(e) {
+      e.preventDefault();
+      const input = document.getElementById('evaPromptInput');
+      const prompt = input.value.trim();
+      if (!prompt) return;
+
+      const chat = document.getElementById('evaChatMessages');
+
+      // Mensaje usuario
+      chat.innerHTML += `
+        <div class="ml-auto max-w-[82%] p-3 rounded-2xl rounded-tr-sm bg-emerald-500 text-white text-xs font-semibold">
+          ${prompt}
+        </div>
+      `;
+      input.value = '';
+      chat.scrollTop = chat.scrollHeight;
+
+      // Respuesta simulada inteligente de Eva Maps
+      setTimeout(() => {
+        let reply = '';
+        const q = prompt.toLowerCase();
+        if (q.includes('cercano') || q.includes('mapa')) {
+          reply = '📍 Encontré <strong>3 mapas cercanos</strong> a menos de 650m: <em>Estación Central (180m)</em>, <em>Parque Alameda (420m)</em> y <em>Plaza del Sur (640m)</em>. Todos tienen descarga rápida lista.';
+        } else if (q.includes('escalera') || q.includes('accesible')) {
+          reply = '♿ La ruta óptima sin escaleras es por <strong>Estación Central (Acceso Sur)</strong> conectado con <strong>Parque Alameda</strong>. Rampas 100% operativas.';
+        } else if (q.includes('tráfico') || q.includes('rápida')) {
+          reply = '⚡ <strong>Parque Alameda</strong> tiene baja afluencia ahora mismo (espera estimada: 4 min).';
+        } else {
+          reply = '🌈 Analicé los mapas de tu zona: la <strong>Línea 1 (Verde)</strong> opera con fluidez normal y tienes una estación a 2 minutos caminando.';
+        }
+
+        chat.innerHTML += `
+          <div class="mr-auto max-w-[88%] p-3.5 rounded-2xl rounded-tl-sm bg-zinc-100 dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 text-xs leading-relaxed">
+            <span class="font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-emerald-500 via-blue-500 to-pink-500 block mb-1">Eva Maps</span>
+            ${reply}
+          </div>
+        `;
+        chat.scrollTop = chat.scrollHeight;
+      }, 350);
+    }
+
+    /* =====================================================================
+       7. MODAL BUG BASH (MARIQUITA)
+    ====================================================================== */
+    function openBugBashModal() {
+      const modal = document.getElementById('bugBashModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      lucide.createIcons();
+    }
+
+    function closeBugBashModal() {
+      const modal = document.getElementById('bugBashModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function selectBugType(btn, type) {
+      appState.selectedBugType = type;
+      document.querySelectorAll('.bug-type-btn').forEach(b => {
+        b.className = 'bug-type-btn py-2 px-2 rounded-xl border border-zinc-200 dark:border-zinc-800 text-xs font-semibold';
+      });
+      btn.className = 'bug-type-btn py-2 px-2 rounded-xl border-2 border-emerald-500 bg-emerald-500/10 text-xs font-bold';
+    }
+
+    function submitBugBash() {
+      const desc = document.getElementById('bugDescription');
+      if (!desc.value.trim()) {
+        showToast('Escribe una breve descripción del fallo');
+        return;
+      }
+      desc.value = '';
+      closeBugBashModal();
+      showToast(`🐞 Bug Bash (${appState.selectedBugType}) enviado`);
+    }
+
+    /* =====================================================================
+       8. UTILIDAD TOAST (SIN ALERT)
+    ====================================================================== */
+    let toastTimeout;
+    function showToast(msg) {
+      const toast = document.getElementById('toastMessage');
+      document.getElementById('toastText').textContent = msg;
+      toast.classList.remove('opacity-0', '-translate-y-2');
+      toast.classList.add('opacity-100', 'translate-y-0');
+
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        toast.classList.remove('opacity-100', 'translate-y-0');
+        toast.classList.add('opacity-0', '-translate-y-2');
+      }, 2400);
+    }
+  </script>
+</body>
+</html>
